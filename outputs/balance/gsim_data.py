@@ -33,6 +33,20 @@ def _load(name):
         return json.load(f)
 
 
+TABLES_JSON = "implant_armor_tables_v0.31.json"
+
+
+def _table(var):
+    """优先读快照 JSON（不需要执行 budget_doc 那个会生成 md 的脚本）；没有则回退解析旧脚本。"""
+    path = os.path.join(HERE, TABLES_JSON)
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        if var in data:
+            return data[var]
+    return _first_literal(os.path.join(HERE, "budget_doc_v0.26.py"), var)
+
+
 def _first_literal(path, var):
     with open(path, encoding="utf-8") as f:
         tree = ast.parse(f.read())
@@ -171,15 +185,15 @@ def weapon_vol(cat, form):
 # ---------------------------------------------------------------- 义体
 def load_implants():
     hands, feet, brains, torsos = [], [], [], []
-    for _i, name, cost, text, wo, _adj in _first_literal(os.path.join(HERE, "budget_doc_v0.26.py"), "HANDS"):
+    for _i, name, cost, text, wo, _adj in _table("HANDS"):
         w, o = (int(x) for x in wo.split("/"))
         hint = "def" if "护盾" in text and "伤害" not in text else "atk"
         hands.append(_item(name, cost, text, base_budget(cost) + 0.04 * (w + o) * 0.5, hint=hint, part="手"))
-    for _i, name, cost, text, _adj in _first_literal(os.path.join(HERE, "budget_doc_v0.26.py"), "FEET"):
+    for _i, name, cost, text, _adj in _table("FEET"):
         hint = "def" if "护盾" in text and "伤害" not in text and "攻击" not in text else "atk"
         feet.append(_item(name, cost, text, base_budget(cost), hint=hint, part="脚"))
     for tbl, dst, part in (("BRAINS", brains, "脑"), ("TORSO", torsos, "躯")):
-        for _i, name, passive, cstr, aux in _first_literal(os.path.join(HERE, "budget_doc_v0.26.py"), tbl):
+        for _i, name, passive, cstr, aux in _table(tbl):
             cost = _last_int(cstr)
             it = _item(name, cost, aux, base_budget(cost), hint="def", part=part)
             it["passive"] = _passive(passive)
@@ -204,7 +218,7 @@ MAIN = {0: ("护盾 +2；下回合护盾 +1", 0.4), 1: ("护盾 +6", 1.0), 2: ("
 
 def load_armor():
     parts = {"头": [], "躯干": [], "四肢": []}
-    old = _first_literal(os.path.join(HERE, "budget_doc_v0.26.py"), "ARMOR")
+    old = _table("ARMOR")
     for name, part, df, sc, eff, _adj in old:
         parts[part].append((name, df, _last_int(sc), eff))
     for name, part, _set, df, sc, eff, _note in AR.NEW:
