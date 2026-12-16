@@ -15,5 +15,6 @@
     <Compile Include="Program.cs" />
     <Compile Include="SaveStoreTests.cs" />
     <Compile Include="CardEngineTests.cs" />
+    <Compile Include="AssemblyLayoutTests.cs" />
   </ItemGroup>
 </Project>

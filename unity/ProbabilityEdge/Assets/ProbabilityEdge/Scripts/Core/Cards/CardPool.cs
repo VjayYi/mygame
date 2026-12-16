@@ -130,7 +130,8 @@ namespace ProbabilityEdge.Core.Cards
         public Dictionary<string, List<ItemDef>> armor = new Dictionary<string, List<ItemDef>>();
         public List<ItemDef> generic = new List<ItemDef>();
         public List<MemeDef> memes = new List<MemeDef>();
-        public static readonly string[] Cats = { "刀", "剑", "爪", "斧", "拳套", "步枪", "炮筒", "手枪", "弓" };
+        // v0.31 品类收敛：3 近战 + 3 远程，每类仍有 改装/均衡/强攻 三种拼装大小
+        public static readonly string[] Cats = { "刀", "剑", "斧", "步枪", "炮筒", "手枪" };
         public static readonly string[] Forms = { "改装", "均衡", "强攻" };
         public static readonly string[] ArmorParts = { "头", "躯干", "四肢" };
 
@@ -236,7 +237,7 @@ namespace ProbabilityEdge.Core.Cards
 
         public List<ItemDef> ModulesFor(string cat)
         {
-            string major = Array.IndexOf(Cats, cat) <= 4 ? "近战" : "远程";
+            string major = Array.IndexOf(Cats, cat) <= 2 ? "近战" : "远程";
             var r = new List<ItemDef>();
             foreach (var m in modules) if (m.major == major && (m.limit == "—" || m.limit == cat)) r.Add(m);
             return r;

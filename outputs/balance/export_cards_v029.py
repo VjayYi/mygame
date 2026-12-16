@@ -74,11 +74,13 @@ def main():
         assert len(set(cells)) == len(cells), k
     sizes = {k: len(v) for k, v in SHAPE_CELLS.items()}
     # 模块形状/供能来自审计 JSON
-    audit = {m["name"]: m for m in json.load(open(os.path.join(HERE, "module_audit_v0.26.json"), encoding="utf-8"))}
-    new = {m["name"]: m for m in json.load(open(os.path.join(HERE, "new_cards_v028.json"), encoding="utf-8"))["mods"]}
+    # v0.31：模块池已收敛到 3 近 3 远，单独一份 modules_v031.json
+    audit = {m["name"]: m for m in json.load(open(os.path.join(HERE, "modules_v031.json"), encoding="utf-8"))}
+    new = {}
     mods = []
     for it in cp.mods:
         src = audit.get(it["name"]) or new.get(it["name"])
+        assert src is not None, "模块不在 v0.31 池里：" + it["name"]
         shape = it["shape"]
         assert sizes[shape] == it["size"], (it["name"], shape, it["size"])
         mods.append(item_json(it, "module", dict(
@@ -111,7 +113,7 @@ def main():
     with open(OUT_POOL, "w", encoding="utf-8") as f:
         json.dump(pool, f, ensure_ascii=False, separators=(",", ":"))
     print("写出", OUT_POOL, round(os.path.getsize(OUT_POOL) / 1024), "KB；模块", len(mods), "武器轮廓", len(weapons))
-    for key in ("刀|改装", "刀|均衡", "刀|强攻", "步枪|均衡", "爪|强攻", "弓|均衡"):
+    for key in ("刀|改装", "刀|均衡", "刀|强攻", "步枪|均衡", "斧|强攻", "手枪|均衡"):
         print(key, weapons[key]["volume"])
         for row in weapons[key]["mask"]:
             print("   ", row)

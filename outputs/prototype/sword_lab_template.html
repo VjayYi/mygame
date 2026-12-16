@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>剑 × 模块 拼装原型</title>
+<style>
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: #f4f5f8; color: #222; margin: 18px; }
+  h1 { font-size: 18px; margin: 0 0 6px; }
+  .wrap { display: flex; gap: 18px; align-items: flex-start; }
+  .stage { background: #0d1220; border-radius: 8px; padding: 6px; line-height: 0; }
+  canvas { cursor: crosshair; display: block; }
+  .panel { width: 330px; background: #fff; border-radius: 8px; padding: 12px 14px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .panel h2 { font-size: 14px; margin: 4px 0 8px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  button { font-size: 13px; padding: 5px 10px; border: 1px solid #bbb; border-radius: 5px; background: #fafafa; cursor: pointer; }
+  button.primary { background: #2f6fb0; color: #fff; border-color: #2f6fb0; }
+  .mod { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 5px; cursor: pointer; font-size: 13px; }
+  .mod:hover { background: #f0f3f8; }
+  .mod.sel { background: #dfe9f7; }
+  .mod.done { opacity: .45; cursor: default; }
+  .sw { width: 14px; height: 14px; border-radius: 3px; flex: 0 0 14px; }
+  .mod small { color: #777; }
+  .tip { font-size: 12px; color: #555; line-height: 1.7; margin-top: 8px; }
+  .status { font-size: 13px; margin: 6px 0; color: #333; }
+  #result { margin-top: 18px; }
+  #result img { max-width: 100%; border-radius: 8px; background: #0d1220; }
+</style>
+</head>
+<body>
+<h1>剑 × 模块 拼装原型（占位图）</h1>
+<div class="wrap">
+  <div>
+    <div class="stage"><canvas id="cv"></canvas></div>
+    <div id="result"></div>
+  </div>
+  <div class="panel">
+    <h2>操作</h2>
+    <div class="btns">
+      <button onclick="clearAll()">清空</button>
+      <button onclick="autoFill()">自动拼一版</button>
+      <button onclick="toggleLattice()">格线 开/关</button>
+      <button class="primary" onclick="saveImage()">保存</button>
+    </div>
+    <div class="tip">左键点下面的模块选中，再左键点剑上的格子放下（红色格子放不下）。左键点已装模块可取回重摆。R 旋转，M 镜像，右键取消或移回托盘。</div>
+    <div class="status" id="status"></div>
+    <h2>模块托盘</h2>
+    <div id="tray"></div>
+  </div>
+</div>
+
+<script>
+const D = __DATA__;
+const IMG_SRC = "__IMG__";
+const L = D.lattice;
+const S = L.S, O = L.O, U = L.u, V = L.v;
+const TYPE_COL = {"伤害":"#c9463d","防御":"#2f6fb0","能源":"#c99a1e","过牌":"#2e8a58","控制":"#7a4fb5","状态":"#17857f","节奏":"#c5652a","加速":"#a0522d","回复":"#c8507f","辅助":"#5f7f96","距离":"#41608f","献祭":"#6e2a2a","复刻":"#56703a","保留":"#776b8a","标记":"#9a5a2e","陷阱":"#4f6b2b","特殊":"#5b5f66"};
+const TYPE_CH = {"伤害":"伤","防御":"防","能源":"能","过牌":"牌","控制":"控","状态":"状","节奏":"节","加速":"速","回复":"复","辅助":"辅","距离":"距","献祭":"祭","复刻":"刻","保留":"留","标记":"标","陷阱":"陷","特殊":"特"};
+
+const kept = new Map();
+L.cells.forEach(c => kept.set(c.i + "," + c.j, c));
+const mods = D.modules.map(m => ({...m, cells: m.cells.split(" ").map(t => t.split(",").map(Number))}));
+const st = {};          // 每个模块当前的 rot / mir
+mods.forEach(m => st[m.id] = {rot: 0, mir: false});
+const owner = new Map(); // "i,j" -> 模块 id
+const placed = new Map(); // id -> [[i,j]...]
+let hold = null;          // {id}
+let hover = null;         // [i,j]
+let showLattice = true;
+let img = new Image();
+let cv, cx;
+
+function norm(cells) {
+  const mr = Math.min(...cells.map(c => c[0])), mc = Math.min(...cells.map(c => c[1]));
+  return cells.map(([r, c]) => [r - mr, c - mc]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+}
+function transform(cells, rot, mir) {
+  let cur = cells.map(([r, c]) => [r, mir ? -c : c]);
+  for (let k = 0; k < rot; k++) cur = cur.map(([r, c]) => [c, -r]);
+  return norm(cur);
+}
+function orient(id) { return transform(mods.find(m => m.id === id).cells, st[id].rot, st[id].mir); }
+function absAt(ori, anchor) {
+  const di = anchor[0] - ori[0][0], dj = anchor[1] - ori[0][1];
+  return ori.map(([r, c]) => [r + di, c + dj]);
+}
+function pt(i, j) { return [O[0] + i * S * U[0] + j * S * V[0], O[1] + i * S * U[1] + j * S * V[1]]; }
+function cellAt(x, y) {
+  const dx = x - O[0], dy = y - O[1];
+  const a = (dx * U[0] + dy * U[1]) / S, b = (dx * V[0] + dy * V[1]) / S;
+  return [Math.floor(a), Math.floor(b)];
+}
+function canPlace(abs) {
+  const seen = new Set();
+  for (const [i, j] of abs) {
+    const k = i + "," + j;
+    if (!kept.has(k) || owner.has(k) || seen.has(k)) return false;
+    seen.add(k);
+  }
+  return true;
+}
+function quadPath(c, i, j) {
+  const q = [pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1)];
+  c.moveTo(q[0][0], q[0][1]);
+  for (let k = 1; k < 4; k++) c.lineTo(q[k][0], q[k][1]);
+  c.closePath();
+}
+function placeModule(id, abs) {
+  placed.set(id, abs);
+  abs.forEach(([i, j]) => owner.set(i + "," + j, id));
+}
+function removeModule(id) {
+  const abs = placed.get(id);
+  if (!abs) return;
+  abs.forEach(([i, j]) => owner.delete(i + "," + j));
+  placed.delete(id);
+}
+function clearAll() { [...placed.keys()].forEach(removeModule); hold = null; redraw(); }
+function toggleLattice() { showLattice = !showLattice; redraw(); }
+
+function autoFill() {
+  clearAll();
+  const order = [...mods].sort((a, b) => b.size - a.size || a.id - b.id);
+  const cellsSorted = [...kept.keys()].map(k => k.split(",").map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  for (const m of order) {
+    let done = false;
+    for (let mir = 0; mir < 2 && !done; mir++) for (let rot = 0; rot < 4 && !done; rot++) {
+      const ori = transform(m.cells, rot, !!mir);
+      for (const a of cellsSorted) {
+        const abs = absAt(ori, a);
+        if (canPlace(abs)) { st[m.id] = {rot, mir: !!mir}; placeModule(m.id, abs); done = true; break; }
+      }
+    }
+  }
+  redraw();
+}
+
+// 绘制：底图 -> 格线（仅预览） -> 模块 -> 拼缝与接口件 -> 图案
+function render(c, preview) {
+  c.drawImage(img, 0, 0, img.naturalWidth, img.naturalHeight);
+  if (preview && showLattice) {
+    c.save();
+    c.setLineDash([3, 3]);
+    c.strokeStyle = "rgba(255,255,255,0.75)";
+    c.lineWidth = 1;
+    for (const cell of L.cells) {
+      if (owner.has(cell.i + "," + cell.j)) continue;
+      c.beginPath();
+      c.moveTo(cell.q[0][0], cell.q[0][1]);
+      for (let k = 1; k < 4; k++) c.lineTo(cell.q[k][0], cell.q[k][1]);
+      c.closePath();
+      c.stroke();
+    }
+    c.restore();
+  }
+  // 模块底色（统一光照：每个模块一个渐变）
+  for (const m of mods) {
+    const abs = placed.get(m.id);
+    if (!abs) continue;
+    const col = TYPE_COL[m.type] || "#5b5f66";
+    const pts = abs.map(([i, j]) => [pt(i, j)]).flat();
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    const g = c.createLinearGradient(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys));
+    g.addColorStop(0, shade(col, 1.25));
+    g.addColorStop(1, shade(col, 0.72));
+    c.save();
+    c.shadowColor = "rgba(0,0,0,0.38)";
+    c.shadowBlur = 5; c.shadowOffsetX = 1.5; c.shadowOffsetY = 2.5;
+    c.fillStyle = g;
+    c.beginPath();
+    abs.forEach(([i, j]) => quadPath(c, i, j));
+    c.fill();
+    c.restore();
+  }
+  // 拼缝、接口件、外缘
+  for (const m of mods) {
+    const abs = placed.get(m.id);
+    if (!abs) continue;
+    for (const [i, j] of abs) {
+      const edges = [
+        {nb: [i - 1, j], a: pt(i, j), b: pt(i, j + 1)},
+        {nb: [i + 1, j], a: pt(i + 1, j), b: pt(i + 1, j + 1)},
+        {nb: [i, j - 1], a: pt(i, j), b: pt(i + 1, j)},
+        {nb: [i, j + 1], a: pt(i, j + 1), b: pt(i + 1, j + 1)},
+      ];
+      for (const e of edges) {
+        const nk = e.nb[0] + "," + e.nb[1];
+        const nOwner = owner.get(nk);
+        if (nOwner === m.id) continue;
+        if (nOwner !== undefined) {
+          // 拼缝：两侧各一条深线；卡扣只在较小 id 一侧画一次
+          strokeLine(c, e.a, e.b, "rgba(10,12,18,0.85)", 2.2);
+          if (m.id < nOwner) joint(c, e.a, e.b, "#eef1f6", true);
+        } else if (kept.has(nk)) {
+          joint(c, e.a, e.b, "#2a2e38", false);
+        } else {
+          strokeLine(c, e.a, e.b, "rgba(0,0,0,0.55)", 2.2);
+        }
+      }
+    }
+  }
+  // 中心图标（占位图案）：模块内部裁剪
+  for (const m of mods) {
+    const abs = placed.get(m.id);
+    if (!abs) continue;
+    const col = TYPE_COL[m.type] || "#5b5f66";
+    const pts = abs.map(([i, j]) => pt(i + 0.5, j + 0.5));
+    const cxm = pts.reduce((s, p) => s + p[0], 0) / pts.length;
+    const cym = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+    c.save();
+    c.beginPath();
+    abs.forEach(([i, j]) => quadPath(c, i, j));
+    c.clip();
+    c.strokeStyle = "rgba(255,255,255,0.08)";
+    c.lineWidth = 6;
+    for (let k = -400; k < 400; k += 12) {
+      c.beginPath(); c.moveTo(cxm + k, cym - 200); c.lineTo(cxm + k + 200, cym + 200); c.stroke();
+    }
+    c.fillStyle = "rgba(255,255,255,0.22)";
+    c.beginPath(); c.arc(cxm, cym, S * 0.42, 0, Math.PI * 2); c.fill();
+    c.fillStyle = "#fff";
+    c.font = "bold " + Math.round(S * 0.5) + "px sans-serif";
+    c.textAlign = "center"; c.textBaseline = "middle";
+    c.fillText(TYPE_CH[m.type] || "?", cxm, cym + 1);
+    c.restore();
+    if (preview) {
+      c.save();
+      c.font = "bold 11px sans-serif";
+      c.textAlign = "center"; c.textBaseline = "middle";
+      c.fillStyle = "#fff"; c.strokeStyle = "rgba(0,0,0,0.7)"; c.lineWidth = 3;
+      c.strokeText(m.name, cxm, cym + S * 0.78);
+      c.fillText(m.name, cxm, cym + S * 0.78);
+      c.restore();
+    }
+  }
+  // 剑的外轮廓（沿格子外缘的亮线，预览时画，保存时也画一条很淡的）
+  if (preview && hold) {
+    const ori = orient(hold.id);
+    if (hover) {
+      const abs = absAt(ori, hover);
+      const ok = canPlace(abs);
+      c.save();
+      c.fillStyle = ok ? "rgba(60,255,90,0.45)" : "rgba(255,60,60,0.45)";
+      c.beginPath();
+      abs.forEach(([i, j]) => quadPath(c, i, j));
+      c.fill();
+      c.restore();
+    }
+  }
+}
+
+function strokeLine(c, a, b, color, w) {
+  c.save();
+  c.strokeStyle = color; c.lineWidth = w; c.lineCap = "round";
+  c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke();
+  c.restore();
+}
+
+// 接口件：沿共享边中点，方向与边平行。卡扣亮色，卡槽深色。
+function joint(c, a, b, fill, isModule) {
+  const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+  const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  const len = S * 0.46, wid = S * 0.15;
+  c.save();
+  c.translate(mx, my); c.rotate(ang);
+  c.fillStyle = fill;
+  c.strokeStyle = "#15171c"; c.lineWidth = 1;
+  c.beginPath();
+  c.rect(-wid / 2, -len / 2, wid, len);
+  c.fill(); c.stroke();
+  c.fillStyle = isModule ? "#15171c" : "#c8ccd4";
+  c.beginPath(); c.arc(0, 0, wid * 0.22, 0, Math.PI * 2); c.fill();
+  c.restore();
+}
+
+function shade(hex, k) {
+  const n = parseInt(hex.slice(1), 16);
+  let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  const f = x => Math.max(0, Math.min(255, Math.round(k < 1 ? x * k : x + (255 - x) * (k - 1))));
+  return "rgb(" + f(r) + "," + f(g) + "," + f(b) + ")";
+}
+
+function redraw() {
+  render(cx, true);
+  renderTray();
+  const used = owner.size, total = kept.size;
+  const ids = [...placed.keys()];
+  document.getElementById("status").textContent =
+    "格子 " + total + " 个（沿剑身）· 已装 " + ids.length + "/" + mods.length + " 个 · 占用 " + used + " 格";
+}
+
+function renderTray() {
+  const tray = document.getElementById("tray");
+  tray.innerHTML = "";
+  for (const m of mods) {
+    const div = document.createElement("div");
+    const isPlaced = placed.has(m.id);
+    div.className = "mod" + (isPlaced ? " done" : "") + (hold && hold.id === m.id ? " sel" : "");
+    const sw = document.createElement("div");
+    sw.className = "sw"; sw.style.background = TYPE_COL[m.type] || "#5b5f66";
+    const txt = document.createElement("div");
+    txt.innerHTML = m.name + " <small>" + m.type + " · " + m.size + "格" + (isPlaced ? " · 已装" : (hold && hold.id === m.id ? " · 手持" : "")) + "</small>";
+    div.appendChild(sw); div.appendChild(txt);
+    div.onclick = () => { if (!isPlaced) { hold = {id: m.id}; redraw(); } };
+    tray.appendChild(div);
+  }
+}
+
+function mouseToCanvas(e) {
+  const r = cv.getBoundingClientRect();
+  return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height];
+}
+
+function saveImage() {
+  const off = document.createElement("canvas");
+  off.width = img.naturalWidth; off.height = img.naturalHeight;
+  render(off.getContext("2d"), false);
+  const url = off.toDataURL("image/png");
+  const box = document.getElementById("result");
+  box.innerHTML = "<div style='font-size:13px;margin-bottom:6px'>合成结果（已保存，可下载）</div>";
+  const a = document.createElement("a");
+  a.href = url; a.download = "sword_assembled.png";
+  a.innerHTML = "<img src='" + url + "'>";
+  box.appendChild(a);
+}
+
+function init() {
+  cv = document.getElementById("cv");
+  cx = cv.getContext("2d");
+  cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+  cv.addEventListener("mousemove", e => {
+    const [x, y] = mouseToCanvas(e);
+    hover = cellAt(x, y);
+    redraw();
+  });
+  cv.addEventListener("mouseleave", () => { hover = null; redraw(); });
+  cv.addEventListener("mousedown", e => {
+    e.preventDefault();
+    const [x, y] = mouseToCanvas(e);
+    const cell = cellAt(x, y);
+    const k = cell[0] + "," + cell[1];
+    if (e.button === 0) {
+      if (hold) {
+        const abs = absAt(orient(hold.id), cell);
+        if (canPlace(abs)) { placeModule(hold.id, abs); hold = null; }
+      } else if (owner.has(k)) {
+        const id = owner.get(k);
+        removeModule(id);
+        hold = {id};
+      }
+    } else if (e.button === 2) {
+      if (hold) hold = null;
+      else if (owner.has(k)) removeModule(owner.get(k));
+    }
+    redraw();
+  });
+  cv.addEventListener("contextmenu", e => e.preventDefault());
+  window.addEventListener("keydown", e => {
+    if (!hold) return;
+    const s = st[hold.id];
+    if (e.key === "r" || e.key === "R") { s.rot = (s.rot + 1) % 4; redraw(); }
+    else if (e.key === "m" || e.key === "M") { s.mir = !s.mir; redraw(); }
+  });
+  redraw();
+  if (location.search.indexOf("demo") >= 0) {
+    autoFill();
+    hold = null;
+    saveImage();
+  }
+}
+
+img.onload = init;
+img.src = IMG_SRC;
+</script>
+</body>
+</html>

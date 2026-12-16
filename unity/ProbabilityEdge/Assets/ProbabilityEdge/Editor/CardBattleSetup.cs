@@ -44,7 +44,7 @@ namespace ProbabilityEdge.Editor
             var ta = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/ProbabilityEdge/Resources/CardData/cardpool.json");
             if (ta == null) throw new Exception("找不到 cardpool.json");
             var pool = CardPool.Parse(ta.text);
-            if (pool.modules.Count != 240 || pool.weapons.Count != 27) throw new Exception("卡池数量不对");
+            if (pool.modules.Count != 217 || pool.weapons.Count != 18) throw new Exception("卡池数量不对");
             int fights = 0, wins = 0;
             foreach (var cat in CardPool.Cats)
                 foreach (var form in CardPool.Forms)
@@ -64,7 +64,7 @@ namespace ProbabilityEdge.Editor
                 f.Run();
                 fights++;
             }
-            Debug.Log("PROBABILITY_EDGE_CARD_SMOKE_PASS: 卡池 " + pool.modules.Count + " 个模块，" + fights + " 场战斗跑完，普通武器精英战胜 " + wins + "/27。");
+            Debug.Log("PROBABILITY_EDGE_CARD_SMOKE_PASS: 卡池 " + pool.modules.Count + " 个模块，" + fights + " 场战斗跑完，普通武器精英战胜 " + wins + "/18。");
         }
 
         public static void BuildMac() { Build(BuildTarget.StandaloneOSX, "Builds/CardBattle-macOS/ProbabilityEdge-CardBattle.app"); }

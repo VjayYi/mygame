@@ -19,8 +19,9 @@ import weapon_audit_v026 as WA  # noqa: E402
 from card_value_engine import base_budget  # noqa: E402
 from gsim_core import KEYS, Card, comp_e, make_card, parse  # noqa: E402
 
-MELEE = ("刀", "剑", "爪", "斧", "拳套")
-RANGED = ("步枪", "炮筒", "手枪", "弓")
+# v0.31 品类收敛：3 近战 + 3 远程，每类仍保留 改装/均衡/强攻 三种拼装大小
+MELEE = ("刀", "剑", "斧")
+RANGED = ("步枪", "炮筒", "手枪")
 CATS = MELEE + RANGED
 FORM_B = {"改装": 0, "均衡": 1, "强攻": 3}
 UP_FACTOR = 1.45
@@ -117,10 +118,9 @@ def _shape_map():
 
 def load_modules():
     smap = _shape_map() if USE_V030_SHAPES else {}
-    audit = _load("module_audit_v0.26.json")
+    audit = _load("modules_v031.json")  # v0.31：已按 3 近 3 远收敛（240 -> 217，含迁移与删除）
     pool = _load("module_pool_v0.27.json")
     locked = set(_load("module_unlock_v0.27.json"))
-    new = _load("new_cards_v028.json")
     out = []
     for m in audit:
         txt, utxt, val = m["new_text"], m["up_text"], m["v1"]
@@ -129,14 +129,6 @@ def load_modules():
         it = _item(m["name"], m["new_cost"], txt, val, utxt, m["up_cost"], mod_hint(m["type"]))
         it.update(size=smap[m["name"]]["size"] if smap else m["size"], shape=smap[m["name"]]["shape"] if smap else m["shape"], major=m["major"], limit=m["limit"], pool=("基地" if pool.get(m["name"], "").startswith("基地") else "怪物"),
                   locked=m["name"] in locked, ult=m["new_ult"], value=m["v1"], kind="audit")
-        out.append(it)
-    for m in new["mods"]:
-        txt, utxt, val = m["text"], m["up_text"], m["value"]
-        if NERF_2CELL and m["size"] == 2:
-            txt, utxt, val = nerf2(txt), nerf2(utxt), 0.0
-        it = _item(m["name"], m["cost"], txt, val, utxt, m["up_cost"], mod_hint(m["type"]))
-        it.update(size=smap[m["name"]]["size"] if smap else m["size"], shape=smap[m["name"]]["shape"] if smap else m["shape"], major=m["major"], limit=m["limit"], pool=("基地" if m["pool"] == "基地" else "怪物"),
-                  locked=False, ult=m["ult"], value=m["value"], kind="new")
         out.append(it)
     for it in out:
         it["ult_v"] = make_card(it["name"] + "·终", 3, it["ult"], max(0.12, 0.4 * it["value"]), "atk").v

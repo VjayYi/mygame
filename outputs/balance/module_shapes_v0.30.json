@@ -937,18 +937,18 @@
  },
  "连爪撕裂": {
   "size": 5,
-  "shape": "爪5",
-  "motif": "爪",
-  "why": "爪",
+  "shape": "阶5",
+  "motif": "阶",
+  "why": "人工",
   "type": "伤害",
   "old": 4,
   "src": "audit"
  },
  "血契爪痕": {
   "size": 5,
-  "shape": "爪5",
-  "motif": "爪",
-  "why": "爪",
+  "shape": "环5",
+  "motif": "环",
+  "why": "人工",
   "type": "回复",
   "old": 4,
   "src": "audit"
@@ -964,9 +964,9 @@
  },
  "猛兽突袭": {
   "size": 6,
-  "shape": "爪6",
-  "motif": "爪",
-  "why": "兽",
+  "shape": "锤6",
+  "motif": "锤",
+  "why": "人工",
   "type": "伤害",
   "old": 5,
   "src": "audit"
@@ -1369,8 +1369,8 @@
  },
  "多联装": {
   "size": 5,
-  "shape": "爪5",
-  "motif": "爪",
+  "shape": "锤5",
+  "motif": "锤",
   "why": "人工",
   "type": "伤害",
   "old": 4,

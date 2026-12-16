@@ -39,11 +39,11 @@ internal static class CardEngineTests
 
     private static void PoolCounts()
     {
-        check(pool.modules.Count == 240, "模块 240，实际 " + pool.modules.Count);
+        check(pool.modules.Count == 217, "模块 217（3 近 3 远收敛后），实际 " + pool.modules.Count);
         check(pool.hands.Count == 30 && pool.feet.Count == 30, "手脚各 30");
         check(pool.brains.Count == 20 && pool.torsos.Count == 20, "脑躯各 20");
         check(pool.armor["头"].Count == 30 && pool.armor["躯干"].Count == 30 && pool.armor["四肢"].Count == 30, "防具每部位 30");
-        check(pool.weapons.Count == 27, "武器 27");
+        check(pool.weapons.Count == 18, "武器 18（3 近战 + 3 远程 × 三种拼装大小）");
         check(pool.memes.Count == 6 && pool.memes.All(m => m.cards.Count == 5), "梗武器 6×5");
         foreach (var w in pool.weapons.Values)
         {

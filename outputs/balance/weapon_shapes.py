@@ -3,9 +3,10 @@
 参数化生成 + 按格数搜索；'#' 为可用格，'.' 为缺口。轮廓朝向：剑/刀/枪/炮横放，爪/斧/拳套/弓竖放。
 """
 # ruff: noqa: E501
+# v0.31 品类收敛：3 近战（刀/剑/斧）+ 3 远程（步枪/炮筒/手枪），每类仍是 改装/均衡/强攻 三档容积
 VOLUME = {
-    "刀": (26, 18, 12), "剑": (27, 19, 13), "爪": (25, 17, 11), "斧": (24, 16, 10), "拳套": (25, 17, 11),
-    "步枪": (26, 18, 12), "炮筒": (24, 16, 10), "手枪": (27, 19, 13), "弓": (27, 19, 13),
+    "刀": (26, 18, 12), "剑": (27, 19, 13), "斧": (24, 16, 10),
+    "步枪": (26, 18, 12), "炮筒": (24, 16, 10), "手枪": (27, 19, 13),
 }
 FORMS = ("改装", "均衡", "强攻")
 
@@ -81,23 +82,6 @@ def knife(grip, guard, blade_h, length, tip):
     return cells
 
 
-def claw(fingers, finger_w, finger_h, palm_h, gap, thumb):
-    """爪：几根并排的爪尖（每根宽 finger_w、高 finger_h）+ 下面一整块掌。gap=指间空隙。"""
-    cells = set()
-    w = fingers * finger_w + (fingers - 1) * gap
-    for i in range(fingers):
-        c0 = i * (finger_w + gap)
-        for r in range(finger_h):
-            for c in range(c0, c0 + finger_w):
-                cells.add((r, c))
-    for r in range(finger_h, finger_h + palm_h):
-        for c in range(w):
-            cells.add((r, c))
-    if thumb:
-        cells.add((finger_h + 1, -1))
-    return cells
-
-
 def axe(head_w, head_h, edge, handle_len):
     cells = set()
     off = 1 if edge else 0
@@ -110,26 +94,6 @@ def axe(head_w, head_h, edge, handle_len):
     hc = off + head_w - 2
     for k in range(handle_len):
         cells.add((head_h + 1 + k + (0 if edge else 0), hc))
-    return cells
-
-
-def fist(body_w, body_h, knuckles, cuff_w, cuff_h, thumb):
-    cells = set()
-    k = (body_w + 1) // 2 if knuckles else 0
-    top = 1 if knuckles else 0
-    for c in range(0, body_w, 2):
-        if knuckles:
-            cells.add((0, c))
-    for r in range(body_h):
-        for c in range(body_w):
-            cells.add((top + r, c))
-    cx = (body_w - cuff_w) // 2
-    for r in range(cuff_h):
-        for c in range(cuff_w):
-            cells.add((top + body_h + r, cx + c))
-    if thumb:
-        cells.add((top + 1, -1))
-    _ = k
     return cells
 
 
@@ -179,27 +143,6 @@ def pistol(slide, grip, trigger):
     return cells
 
 
-def bow(h, thick, depth, gap, strlen):
-    """弓：h 行；弓臂是向左凸出的粗弧（thick 宽、凸 depth 格），右侧是中段为 strlen 的弦，弦两端与弧相接。"""
-    half = (h - 1) / 2
-    starts = [round(depth * (((i - half) / half) ** 2)) for i in range(h)]
-    cells = set()
-    for i, st in enumerate(starts):
-        for c in range(st, st + thick):
-            cells.add((i, c))
-    sc = max(starts) + thick + gap
-    top = (h - strlen) // 2
-    for i in range(top, top + strlen):
-        cells.add((i, sc))
-    for i in (top, top + strlen - 1):
-        for c in range(starts[i] + thick, sc):
-            cells.add((i, c))
-    return cells
-
-
-BOW13 = {(0, 1), (0, 2), (1, 0), (1, 1), (1, 3), (2, 0), (2, 1), (2, 3), (3, 0), (3, 1), (3, 3), (4, 1), (4, 2)}
-
-
 def fit(rows, n):
     """把字符画模板收缩/扩张到恰好 n 格：先去邻居最少的角格（保持连通），不够再补邻居最多的格。"""
     cells = {(r, c) for r, row in enumerate(rows) for c, ch in enumerate(row) if ch == "#"}
@@ -241,11 +184,6 @@ TEMPLATES = {
         19: ["..#......", "..####...", "#########", "..####...", "..#......"],
         13: ["..#...", "..###.", "######", "..##..", "..#..."],
     },
-    "爪": {
-        25: ["#.#.#.#", "#.#.#.#", "#######", "#######", "..###.."],
-        17: ["#.#.#", "#.#.#", "#####", "#####", ".#..."],
-        11: ["#.#.#", "#####", ".###."],
-    },
     "炮筒": {
         24: ["#####", "##.##", "#####", "#####", "#####"],
         16: ["#####", "#####", "#####", "..#.."],
@@ -272,17 +210,8 @@ def build(cat, n):
         return _first(sword, ((g, p, gr, 3, L, t) for g in (5, 3) for p in (1, 0) for t in (1, 0) for gr in (2, 1, 3) for L in range(12, 0, -1)), n)
     if cat == "刀":
         return _first(knife, ((gr, g, 4, L, t) for g in (1, 0) for t in (1, 0) for gr in (3, 2, 4, 1) for L in range(10, 0, -1)), n)
-    if cat == "拳套":
-        return _first(fist, ((bw, bh, k, cw, ch, th) for k in (1, 0) for th in (0, 1) for bw in (5, 4, 3) for bh in (3, 4, 2) for cw in (3, 2) for ch in (2, 1, 3)), n)
     if cat == "手枪":
         return _first(pistol, ((s, g, t) for t in (1, 0) for s in (8, 7, 6, 5, 9, 4) for g in (5, 4, 3, 2, 6)), n)
-    if cat == "弓":
-        tmpl = {
-            27: ["...###", "..####", "####.#", "####.#", "####.#", "..####", "...###"],
-            19: ["..###", ".####", "###.#", "###.#", ".####", "..###"],
-            13: [".###", "####", "##.#", "####", ".###"],
-        }
-        return fit(tmpl[n], n), ("模板收缩",)
     raise KeyError(cat)
 
 
