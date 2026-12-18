@@ -1,0 +1,23 @@
+// 仅负责建筑的地理位置与就地操作，准入和资源以服务端为准。
+module.exports=function makeRegions(ui){
+ const {g,w,h,top,bottom,pic,art,text,box,hit,draw,act}=ui;
+ const regions=[['山脚','往来与委托',['山门','坊市','任务殿','护山大阵']],['山腰','门人起居与匠作',['弟子舍','库房','炼器堂','闭关室']],['后山','种植与修行资源',['药园','丹房','灵脉','护宗灵兽','锁妖塔']],['山顶','宗门议事与传承',['宗门大殿','藏经阁','长老院','圣殿','洗髓池','悟道崖']]];
+ const notes={'山门':'在此接引登门求师的来客。','坊市':'采购种子与丹材；交易功能待开放。','任务殿':'领取门派委托、派弟子办事。','护山大阵':'守卫山门与宗门驻地。','弟子舍':'查看门人，修缮弟子住所。','库房':'查看本宗库存与药园收获。','炼器堂':'炼制制式装备与指定法宝。','闭关室':'供弟子静修、冲击境界。','药园':'指派照料者；成熟药草自动入库。','丹房':'以库存药材开炉炼丹。','灵脉':'安排门人照料，产出灵石。','护宗灵兽':'培养守护宗门的灵兽。','锁妖塔':'供弟子逐层试炼、获取材料。','宗门大殿':'议定宗门事务，向仙盟递帖升档。','藏经阁':'收藏宗门心法与术法。','长老院':'处理宗门长老事务。','圣殿':'圣地的宗门礼仪中心。','洗髓池':'为弟子洗髓修行。','悟道崖':'静坐参悟，研习道法。'};
+ const stage={'任务殿':'不入流','炼器堂':'不入流','闭关室':'不入流','藏经阁':'不入流','长老院':'三流','护山大阵':'二流','护宗灵兽':'一流','锁妖塔':'一流','圣殿':'圣地','洗髓池':'圣地','悟道崖':'圣地'};
+ let area=0,focus='',index=0;const live=['山门','药园','弟子舍','宗门大殿','库房'];
+ function change(i){area=i;focus='';index=0;ui.clear();draw()}
+ function open(n){focus=n;index=0;ui.clear();draw();if(['山门','库房','药园'].includes(n))act('state')}
+ function chip(x,y,W,label,fn,dark=true){box(x,y,W,36,9,dark?'#375949':'#dfd8bc');text(label,x+8,y+23,14,dark?'#fff4d7':'#404b38',W-14);hit(x,y,W,36,fn)}
+ function paint(s,msg){const [name,sub,names]=regions[area],ft=bottom-54,t=top+52,H=ft-t;const bg=art(area===0||area===3?'home':'garden_scene');if(bg){const crops=[[0,.48,1,.52],[.03,.25,.94,.7],[.06,.40,.89,.58],[0,.02,1,.54]],c=crops[area];g.drawImage(bg,c[0]*bg.width,c[1]*bg.height,c[2]*bg.width,c[3]*bg.height,0,0,w,h)}box(10,top-27,Math.min(w-60,235),62,12,'#294638');text(s.Name+' · '+name,22,top-1,20,'#fff4d7',w-107);text(sub,22,top+21,13,'#ded7b7');
+ const positions=[[[.36,.51],[.76,.31],[.20,.17],[.73,.77]],[[.26,.24],[.70,.42],[.28,.68],[.77,.80]],[[.28,.38],[.72,.27],[.34,.70],[.73,.59],[.72,.88]],[[.52,.18],[.22,.42],[.76,.39],[.49,.65],[.19,.84],[.81,.84]]][area];
+ names.forEach((n,i)=>{const p=positions[i],cx=w*p[0],cy=t+H*p[1],level=s.Buildings[n]||1,key=({'弟子舍':'dorm','药园':'garden'})[n];const sw=Math.min(w*.31,H*.36);if(key)pic('bld_'+key+(level>=3?'_03':'_01'),cx-sw/2,cy-sw*.76,sw,sw);const W=Math.min(w*.31,n.length*14+22);box(cx-W/2,cy-13,W,27,10,live.includes(n)?'#2d5342':'#eee3c8');text(n,cx-W/2+9,cy+5,13,live.includes(n)?'#fff5d9':'#574d39',W-15);hit(cx-W/2,cy-(key?Math.max(20,sw*.55):19),W,key?Math.max(20,sw*.55)+20:38,()=>open(n))});
+ box(6,ft,w-12,52,13,'#f7eed6');regions.forEach((r,i)=>chip(10+i*(w-20)/4,ft+8,(w-20)/4-3,r[0],()=>change(i),area===i));if(!focus)return;
+ ui.reset();g.fillStyle='rgba(22,34,27,.46)';g.fillRect(0,0,w,h);hit(0,0,w,h,()=>change(area));const sh=Math.min(302,bottom-top+8),y=bottom-sh,x=12,W=w-24;box(x,y,W,sh,16,'#fff5df');hit(x,y,W,sh,()=>{});text(name+' / '+(stage[focus]||'初创'),24,y+23,12,'#78674d');text(focus,24,y+54,25,'#284535');chip(w-72,y+12,47,'关闭',()=>change(area),false);text(notes[focus],24,y+83,14,'#594f40',w-48);let yy=y+99;const line=l=>{text(l,24,yy+14,14,'#315244',w-48);yy+=23};const row=(...items)=>{const rw=(w-48)/items.length;items.forEach(([l,f],i)=>chip(24+i*rw,yy,rw-4,l,f));yy+=40};const cycle=(list)=>{index=(index+1)%list.length;draw()};const lv=s.Buildings[focus];const repair=()=>{if(lv&&lv<3)row(['修缮至 '+(lv+1)+' 级',()=>act('build',focus+':'+(lv+1))])};
+ if(focus==='药园'&&s.Garden){const a=s.Garden,c=s.Students[index%s.Students.length],worker=s.Students.find(p=>p.ID===a.Worker);line('在岗：'+(worker?worker.Name:'无人')+'　凝露草 ×'+a.Herbs);line('种子 '+a.Seeds+'　催熟卡 '+a.Boosts+'　药园 '+lv+' 级');if(a.Ready){row(['查看收成',()=>act('state')],...(a.Boosts?[['立即催熟',()=>act('gardenBoost',String(a.Batch))]]:[]))}else{row(['派 '+c.Name,()=>act('gardenAssign',c.ID)],...(s.Students.length>1?[['换一位',()=>cycle(s.Students)]]:[]));if(worker)row([a.Seeds?'播种':'买种播种 · 2灵石',()=>act('gardenSow',String(a.Batch+1))])}repair()}
+ else if(focus==='山门'){const list=s.Gate||[],c=list[index%Math.max(1,list.length)];line(c?'候客 '+list.length+' 位 · '+c.Name+'（'+c.Grade+'）':'暂无来客');if(c)row(['收下 '+c.Name,()=>act('admit',c.ID)],...(list.length>1?[['下一位',()=>cycle(list)]]:[]));row(['再看山门',()=>act('state')]);repair()}
+ else if(focus==='弟子舍'){line('已入宗 '+s.Students.length+' 位　住所 '+lv+' 级');line(s.Students.map(v=>v.Name).join('、'));repair()}
+ else if(focus==='库房'){line('灵石 '+s.Stone+'　矿材 '+s.Ore+'　灵髓 '+s.Marrow);line('凝露草 ×'+(s.Garden?s.Garden.Herbs:0)+'　招募令 ×'+s.Tickets)}
+ else if(focus==='宗门大殿'){line('战力 '+(320+s.Students.reduce((a,c)=>a+c.Power,0))+'/800');line('山门、药园、弟子舍各需达到 3 级');if(!s.Tier)row(['仙盟递帖 · 晋升领10令',()=>act('promote')]);else line('已获仙盟认可 · 不入流')}
+ else line('规划建筑 · 本次试玩暂未开放');if(msg)text(msg,24,bottom-8,12,'#8a4135',w-48)}
+ return {paint,activeGarden:()=>focus==='药园'}
+}

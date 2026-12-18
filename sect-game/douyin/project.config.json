@@ -1,0 +1,15 @@
+{
+    "setting": {
+        "urlCheck": false,
+        "es6": true,
+        "postcss": true,
+        "minified": true,
+        "newFeature": true,
+        "autoCompile": true,
+        "compileHotReLoad": true,
+        "nativeCompile": true
+    },
+    "appid": "ttdbafad1245d9da3b02",
+    "projectname": "掌门请收徒",
+    "douyinProjectType": "native"
+}
