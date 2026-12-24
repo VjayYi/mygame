@@ -19,5 +19,5 @@ module.exports=function makeRegions(ui){
  else if(focus==='库房'){line('灵石 '+s.Stone+'　矿材 '+s.Ore+'　灵髓 '+s.Marrow);line('凝露草 ×'+(s.Garden?s.Garden.Herbs:0)+'　招募令 ×'+s.Tickets)}
  else if(focus==='宗门大殿'){line('战力 '+(320+s.Students.reduce((a,c)=>a+c.Power,0))+'/800');line('山门、药园、弟子舍各需达到 3 级');if(!s.Tier)row(['仙盟递帖 · 晋升领10令',()=>act('promote')]);else line('已获仙盟认可 · 不入流')}
  else line('规划建筑 · 本次试玩暂未开放');if(msg)text(msg,24,bottom-8,12,'#8a4135',w-48)}
- return {paint,activeGarden:()=>focus==='药园'}
+ return {paint,hasFocus:()=>Boolean(focus),activeGarden:()=>focus==='药园'}
 }

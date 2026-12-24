@@ -1,0 +1,65 @@
+{
+  "canvas": [
+    1440,
+    2560
+  ],
+  "source": "4726",
+  "items": {
+    "gate1": {
+      "left": 772,
+      "top": 1910,
+      "width": 355,
+      "height": 200
+    },
+    "gate2": {
+      "left": 767,
+      "top": 1911,
+      "width": 365,
+      "height": 199
+    },
+    "hall": {
+      "left": 535,
+      "top": 695,
+      "width": 365,
+      "height": 146
+    },
+    "dorm": {
+      "left": 96,
+      "top": 1003,
+      "width": 334,
+      "height": 170
+    },
+    "garden": {
+      "left": 1041,
+      "top": 977,
+      "width": 296,
+      "height": 213
+    },
+    "pool": {
+      "left": 1020,
+      "top": 1235,
+      "width": 291,
+      "height": 206
+    }
+  },
+  "states": [
+    [
+      "gate1",
+      "hall",
+      "dorm"
+    ],
+    [
+      "gate2",
+      "hall",
+      "dorm",
+      "garden"
+    ],
+    [
+      "gate2",
+      "hall",
+      "dorm",
+      "garden",
+      "pool"
+    ]
+  ]
+}

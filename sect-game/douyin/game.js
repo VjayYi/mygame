@@ -6,7 +6,7 @@ screen.width=w*dpr;screen.height=h*dpr;g.scale(dpr,dpr);
 const safe=info.safeArea||{},top=Math.max(48,(safe.top||0)+14),bottom=Math.min(h,safe.bottom||h)-10;
 let key=tt.getStorageSync(slot)||'',s=null,msg='',busy=false,page='home',buttons=[],selection=0;
 const images={},loaded={};
-function request(route,data){return new Promise((ok,no)=>tt.request({url:api+route,method:'POST',header:{Authorization:key,'content-type':'application/json'},data,success:r=>{if(r.statusCode===200)return ok(r.data);if(r.statusCode===401&&route==='action'){key='';s=null;page='home';tt.removeStorageSync(slot)}no(Error((r.data||{}).error||'操作失败'))},fail:e=>no(Error(e.errMsg||'本机服务未连接'))}))}
+function request(route,data){return new Promise((ok,no)=>tt.request({url:api+route,method:'POST',header:{Authorization:key,'content-type':'application/json'},data,success:r=>{if(r.statusCode===200)return ok(r.data);if(r.statusCode===401&&route==='action'){key='';s=null;if(page!=='warehouse')page='home';tt.removeStorageSync(slot)}no(Error((r.data||{}).error||'操作失败'))},fail:e=>no(Error(e.errMsg||'本机服务未连接'))}))}
 async function job(fn){if(busy)return;busy=true;msg='';try{await fn()}catch(e){msg=e.message||e.errMsg||'操作失败'}finally{busy=false;draw()}}
 function login(real){job(async()=>{const code=real?await new Promise((ok,no)=>tt.login({force:true,success:r=>r.code?ok(r.code):no(Error('未取得登录凭证')),fail:no})):'';key=(await request('login',{Op:real?'douyin':'guest',Value:code})).token;tt.setStorageSync(slot,key);s=await request('action',{Op:'state'})})}
 function act(Op,Value=''){job(async()=>{s=await request('action',{Op,Value})})}
@@ -17,13 +17,16 @@ function pic(k,x,y,W,H){if(!images[k]){const i=tt.createImage();images[k]=i;i.on
 function text(t,x,y,size=15,color='#284639',limit=w-36){g.fillStyle=color;g.font=size+'px sans-serif';g.fillText(String(t),x,y,Math.max(1,limit))}
 const building={'山门':'gate','弟子舍':'dorm','药园':'garden'};
 const regionUI=require('./regions.js')({g,w,h,top,bottom,pic,art,text,box,hit,draw,act,clear:()=>{msg=''},reset:()=>{buttons=[]}});
-function draw(){if(s&&s.Name&&page==='home'){buttons=[];g.fillStyle='#d5cfaa';g.fillRect(0,0,w,h);regionUI.paint(s,msg);return}if(s&&s.Name&&page==='garden'&&s.Garden){drawEstate();return}buttons=[];g.fillStyle='#f5f0e5';g.fillRect(0,0,w,h);const home=!s||!s.Name||page==='home',tier=s&&s.Tier?'不入流':'初创';
+const warehouse=require('./warehouse.js')({g,w,h,top,bottom,box,text,draw,exit:()=>nav('home')});
+function openWarehouse(){page='warehouse';buttons=[];warehouse.start()}
+function draw(){if(page==='warehouse'){buttons=[];warehouse.paint();return}if(s&&s.Name&&page==='home'){buttons=[];g.fillStyle='#d5cfaa';g.fillRect(0,0,w,h);regionUI.paint(s,msg);if(!regionUI.hasFocus()){box(w-90,top+9,82,34,8,'#385843');text('库房试摆',w-82,top+31,14,'#fff3da',70);hit(w-90,top+9,82,34,openWarehouse)}return}if(s&&s.Name&&page==='garden'&&s.Garden){drawEstate();return}buttons=[];g.fillStyle='#f5f0e5';g.fillRect(0,0,w,h);const home=!s||!s.Name||page==='home',tier=s&&s.Tier?'不入流':'初创';
  text('掌门请收徒  /  '+(s&&s.Name||'开山录'),18,top,20);
  let y=top+22;const hero=Math.max(68,Math.min(210,(bottom-top)*.33));
  if(home){pic('home',10,y,w-20,hero);if(s&&(!s.Name||!s.Students.length))pic('char_lu_qingzhu',w*.66,y,w*.32,hero);else if(!s)pic('char_master',w*.65,y,w*.33,hero);y+=hero+8}
  function line(t,size=15){text(t,18,y+size,size);y+=size+10}
  function btn(t,f,k){const H=Math.max(32,Math.min(42,(bottom-top)/14));g.fillStyle='#355b49';g.fillRect(16,y,w-32,H);if(k)pic(k,19,y+1,H,H-2);text(t,k?24+H:28,y+H*.65,15,'#fff',w-(k?88:56));buttons.push({x:16,y,w:w-32,h:H,f});y+=H+5}
  if(msg)line(msg,12);
+ if(!s||!s.Name)btn('库房试摆 · 离线预览',openWarehouse);
  if(!s){line('接手一座旧宗门，从收下第一位弟子开始。');btn('本机试玩',()=>login(false));btn('抖音账号登录',()=>login(true));return}
  if(!s.Students.length){btn('收下开山首徒 · 陆青竹',()=>act('first'));return}
  if(!s.Name){btn('为宗门题名',nameIt);btn('试玩宗名 · 听泉宗',()=>act('name','听泉宗'));return}
@@ -54,4 +57,14 @@ function drawEstate(){buttons=[];const farm=page==='garden',a=s.Garden,cream='#f
  group.forEach((c,i)=>{const x=16+i*(cw+3),y=foot+32;box(x,y,cw,ph+17,8,c.ID===a.Worker?'#aec5a2':'#e5dfc8');pic(portrait(c),x,y,cw,ph);text(c.Name,x+8,y+ph+12,12,ink,cw-16);hit(x,y,cw,ph+17,()=>act('gardenAssign',c.ID))});if(people.length>3)tag('换一批',w-54,foot+16,()=>{selection=start+3>=people.length?0:start+3;draw()});tag('返回山门',w-60,t-1,()=>nav('home'));
  }if(msg){box(15,foot-48,w-30,35,10,'#70462e');text(msg,24,foot-26,13,cream,w-48)}}
 let lastHarvestCheck=0;setInterval(()=>{if((page!=='garden'&&!regionUI.activeGarden())||!s||!s.Garden||!s.Garden.Ready||busy)return;const n=Date.now();if(n>=s.Garden.Ready*1000&&n-lastHarvestCheck>5000){lastHarvestCheck=n;act('state')}else draw()},1000);
-tt.onTouchStart(e=>{const t=e.touches[0];if(!t||busy)return;const b=buttons.slice().reverse().find(v=>t.clientX>=v.x&&t.clientX<=v.x+v.w&&t.clientY>=v.y&&t.clientY<=v.y+v.h);if(b)b.f()});if(tt.onShow)tt.onShow(()=>{if(key&&!busy)act('state')});draw();if(key)act('state');
+tt.onTouchStart(e=>{
+ if(page==='warehouse'){warehouse.down(e);return}
+ const t=e.touches[0];if(!t||e.touches.length!==1)return;
+ const b=buttons.slice().reverse().find(v=>t.clientX>=v.x&&t.clientX<=v.x+v.w&&t.clientY>=v.y&&t.clientY<=v.y+v.h);
+ if(b&&(!busy||b.f===openWarehouse))b.f()
+});
+tt.onTouchMove(e=>{if(page==='warehouse')warehouse.move(e)});
+tt.onTouchEnd(e=>{if(page==='warehouse')warehouse.up(e)});
+tt.onTouchCancel(()=>{if(page==='warehouse')warehouse.cancel()});
+if(tt.onHide)tt.onHide(()=>{if(page==='warehouse')warehouse.cancel()});
+if(tt.onShow)tt.onShow(()=>{if(page==='warehouse')draw();else if(key&&!busy)act('state')});draw();if(key)act('state');
